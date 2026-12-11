@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision Hub - Worksheet maker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --text: #1c2434; --muted: #667085;
+    --line: #e4e7ec; --accent: #4f46e5; --accent-soft: #eef2ff; --danger: #b42318;
+    --ok: #067647; --ok-soft: #ecfdf3; --bad-soft: #fef3f2; --warn: #93370d; --warn-soft: #fef0c7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --card: #18202f; --text: #e8ecf4; --muted: #9aa4b5;
+      --line: #2a3447; --accent: #818cf8; --accent-soft: #232b45; --danger: #f97066;
+      --ok: #47cd89; --ok-soft: #10261c; --bad-soft: #2c1715; --warn: #fdb022; --warn-soft: #2e2310;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  header .inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .logo { font-weight: 800; font-size: 20px; color: var(--accent); text-decoration: none; }
+  .hlinks a { color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 600; margin-left: 14px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .field { display: block; margin-bottom: 10px; }
+  .lbl { display: block; font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
+  }
+  .frow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 10px; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:hover { border-color: var(--accent); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.tiny { padding: 4px 9px; font-size: 13px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .badge { background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .qrow { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .qrow .top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .qprev { max-height: 4.6em; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+  .qfull { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .brow { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .brow .n { font-weight: 700; min-width: 26px; }
+  .brow .t { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 20px; text-align: center; color: var(--muted); }
+  .error { border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 12px; margin: 12px 0; }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin-right: 12px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .stat { background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; padding: 3px 11px; border-radius: 999px; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ok); color: #fff;
+    padding: 10px 18px; border-radius: 10px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90%; z-index: 10; }
+  #toast.show { opacity: 1; }
+
+  /* ---------- the worksheet itself (always light, like paper) ---------- */
+  #sheetwrap { max-width: 1200px; margin: 0 auto; padding: 0 20px 40px; }
+  #sheetwrap h2.pv { margin: 18px 0 8px; }
+  #sheet {
+    --line: #999; --accent-soft: #eee; --accent: #222; --muted: #555; --bg: #fff; --card: #fff; --text: #111;
+    background: #fff; color: #111; width: 100%; max-width: 794px; margin: 0 auto; padding: 44px 48px;
+    box-shadow: 0 2px 14px rgba(0,0,0,.18); font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.45;
+  }
+  #sheet .wtitle { font-size: 24px; font-weight: 700; margin: 0 0 10px; }
+  #sheet .wname { display: flex; gap: 28px; margin: 6px 0 18px; font-size: 14px; }
+  #sheet .wname span { flex: 1; border-bottom: 1px solid #333; padding-bottom: 2px; }
+  #sheet .wname span:last-child { flex: 0 0 140px; }
+  #sheet .wsum { font-size: 13px; color: #444; margin-bottom: 14px; }
+  .wq { margin: 0 0 20px; break-inside: avoid-page; page-break-inside: avoid; }
+  .wq-row { display: flex; gap: 10px; align-items: flex-start; }
+  .wq-num { font-weight: 700; min-width: 26px; }
+  .wq-body { flex: 1; min-width: 0; }
+  .wtext { white-space: pre-wrap; word-break: break-word; }
+  .wimg { display: block; max-width: 100%; height: auto; margin: 8px 0; break-inside: avoid; }
+  .wmarks { font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .wopt { margin: 6px 0; break-inside: avoid; }
+  .wopt .wimg { margin: 4px 0 0 18px; }
+  .wpart { margin-top: 10px; break-inside: avoid-page; page-break-inside: avoid; }
+  .wpart .wpart { margin-left: 22px; }
+  .wrow { display: flex; gap: 8px; align-items: flex-start; }
+  .wlab { font-weight: 700; min-width: 26px; }
+  .wptext { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+  .wlines { margin-top: 6px; }
+  .wline { height: 8mm; border-bottom: 1px solid #888; }
+  .wbox { margin-top: 8px; border: 1px solid #666; }
+  .wanswers { break-before: page; page-break-before: always; margin-top: 30px; }
+  .wanswers h2 { font-size: 20px; margin: 0 0 10px; }
+  .wgrid { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 16px; }
+  .wgrid span { min-width: 54px; }
+  .wans-q { margin: 12px 0 4px; font-weight: 700; }
+  .wans-item { margin: 4px 0 6px 12px; break-inside: avoid; }
+  .wans-item .tag { font-weight: 700; margin-right: 6px; }
+  .wans-text { white-space: pre-wrap; word-break: break-word; }
+  #sheet .rh-img { background: #fff; }
+
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    body { background: #fff !important; }
+    header, #ui, #sheetwrap h2.pv, #toast { display: none !important; }
+    #sheetwrap { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+    #sheet { box-shadow: none !important; padding: 0 !important; max-width: none !important; width: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <a class="logo" href="index.html">Revision Hub</a>
+    <div class="hlinks"><a href="index.html">Back to the questions</a></div>
+  </div>
+</header>
+<main id="ui">
+  <h1>Worksheet maker</h1>
+  <p class="sub">Find questions, add them to your worksheet, put them in order, then press <strong>Print / save as PDF</strong>. Only published questions are listed.</p>
+  <div id="app"><p class="muted">Loading questions...</p></div>
+</main>
+<section id="sheetwrap"><h2 class="pv">Preview of your worksheet</h2><div id="sheet"></div></section>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
+<script src="rich.js"></script>
+<script src="parts.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://ovescrsrikwonurarbbl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_TxKpFdVrHZJ0yMwYTl9RHQ_xgb4wo_o";
+const app = document.getElementById("app");
+const sheet = document.getElementById("sheet");
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "show";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ""; }, 3500);
+}
+const safeImage = u => typeof u === "string" && u.startsWith(SUPABASE_URL + "/storage/");
+function walkParts(parts, fn) { (parts || []).forEach(p => { fn(p); walkParts(p.parts, fn); }); }
+
+const missing = [];
+if (typeof supabase === "undefined") missing.push("the Supabase library");
+if (typeof Rich === "undefined") missing.push("rich.js");
+else if (typeof Rich.partLabel !== "function") missing.push("parts.js");
+if (missing.length) {
+  app.replaceChildren(h("div", { class: "error" }, "This page could not start because this did not load: " + missing.join(", ") + ". Check the file names in your repository, then hard refresh."));
+  throw new Error("Missing: " + missing.join(", "));
+}
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: "rh-student-auth" } });
+
+/* ---------- saved choices (kept in this browser) ---------- */
+const KEY_BASKET = "rh_worksheet_v1", KEY_SETTINGS = "rh_worksheet_settings_v1";
+function readJson(k, dflt) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? dflt : v; } catch (e) { return dflt; } }
+function writeJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+let basket = readJson(KEY_BASKET, []);
+const S = Object.assign({ title: "Worksheet", nameLine: true, marks: true, space: "lines", lpm: 2, answers: "none" }, readJson(KEY_SETTINGS, {}));
+function saveAll() { writeJson(KEY_BASKET, basket); writeJson(KEY_SETTINGS, S); }
+
+/* ---------- data ---------- */
+let meta = { subjects: [], topics: [], subtopics: [] };
+let all = [];
+let byId = new Map(), subById = new Map(), topicById = new Map();
+async function fetchAll(table, columns) {
+  let rows = [], from = 0;
+  while (true) {
+    const { data, error } = await db.from(table).select(columns).order("id").range(from, from + 999);
+    if (error) throw error;
+    rows = rows.concat(data);
+    if (data.length < 1000) break;
+    from += 1000;
+  }
+  return rows;
+}
+async function loadAll() {
+  const [subjects, topics, subtopics, qs] = await Promise.all([
+    fetchAll("subjects", "id,name,papers"), fetchAll("topics", "id,subject_id,name,sort_order"),
+    fetchAll("subtopics", "id,topic_id,name,sort_order"), fetchAll("questions", "*")
+  ]);
+  const byOrder = (a, b) => (a.sort_order - b.sort_order) || (a.id - b.id);
+  topics.sort(byOrder); subtopics.sort(byOrder);
+  meta = { subjects, topics, subtopics };
+  all = qs;
+  byId = new Map(qs.map(q => [q.id, q]));
+  subById = new Map(subtopics.map(s => [s.id, s]));
+  topicById = new Map(topics.map(t => [t.id, t]));
+  basket = basket.filter(id => byId.has(id));
+}
+
+/* ---------- the worksheet, drawn like a printed page ---------- */
+function rich(el, text, tables, opts) { Rich.render(el, text || "", tables || [], opts); return el; }
+function spaceFor(marks) {
+  if (S.space === "none" || !Number(S.lpm)) return null;
+  const n = Math.max(1, Math.round((marks != null ? marks : 2) * Number(S.lpm)));
+  if (S.space === "box") return h("div", { class: "wbox", style: "height:" + (n * 8) + "mm" });
+  const d = h("div", { class: "wlines" });
+  for (let i = 0; i < n; i++) d.append(h("div", { class: "wline" }));
+  return d;
+}
+function partStatic(p, depth, idx, tables) {
+  const wrap = h("div", { class: "wpart" });
+  const kids = p.parts && p.parts.length;
+  wrap.append(h("div", { class: "wrow" },
+    h("div", { class: "wlab" }, "(" + Rich.partLabel(depth, idx) + ")"),
+    rich(h("div", { class: "wptext" }), p.text, tables),
+    (!kids && S.marks && p.marks != null && p.marks !== "") ? h("div", { class: "wmarks" }, "[" + p.marks + "]") : null));
+  if (safeImage(p.image_url)) wrap.append(h("img", { class: "wimg", src: p.image_url, alt: "" }));
+  if (kids) p.parts.forEach((c, i) => wrap.append(partStatic(c, depth + 1, i, tables)));
+  else { const sp = spaceFor(p.marks); if (sp) wrap.append(sp); }
+  return wrap;
+}
+function qStatic(q, num) {
+  const hasParts = Array.isArray(q.parts) && q.parts.length;
+  const tables = q.tables || [];
+  const body = h("div", { class: "wq-body" });
+  body.append(rich(h("div", { class: "wtext" }), q.question_text, tables));
+  if (safeImage(q.question_image_url)) body.append(h("img", { class: "wimg", src: q.question_image_url, alt: "" }));
+  if (q.format === "mcq") {
+    (q.options || []).forEach(o => body.append(h("div", { class: "wopt" },
+      h("strong", {}, (o.label || "") + ". "), rich(h("span", {}), o.text, [], { allowTables: false }),
+      safeImage(o.image_url) ? h("img", { class: "wimg", src: o.image_url, alt: "" }) : null)));
+  } else if (hasParts) q.parts.forEach((p, i) => body.append(partStatic(p, 0, i, tables)));
+  else { const sp = spaceFor(q.marks); if (sp) body.append(sp); }
+  return h("div", { class: "wq" }, h("div", { class: "wq-row" },
+    h("div", { class: "wq-num" }, num ? num + "." : ""), body,
+    (!hasParts && S.marks && q.marks != null) ? h("div", { class: "wmarks" }, "[" + q.marks + "]") : null));
+}
+function collectAnswers(parts, depth, prefix, out) {
+  (parts || []).forEach((p, i) => {
+    const label = prefix + "(" + Rich.partLabel(depth, i) + ")";
+    const texts = [p.marking_scheme, p.model_answer].filter(x => x && String(x).trim());
+    if (texts.length) out.push({ label: label, texts: texts });
+    collectAnswers(p.parts, depth + 1, label, out);
+  });
+}
+function answersStatic(items) {
+  const sec = h("div", { class: "wanswers" }, h("h2", {}, (S.title || "Worksheet") + ": answers"));
+  const mcq = items.filter(x => x.q.format === "mcq");
+  if (mcq.length) {
+    const grid = h("div", { class: "wgrid" });
+    mcq.forEach(x => grid.append(h("span", {}, h("strong", {}, x.n + ". "), x.q.correct_option || "?")));
+    sec.append(h("div", { class: "wans-q" }, "Multiple choice"), grid);
+  }
+  if (S.answers === "all") {
+    items.forEach(x => {
+      const q = x.q, tables = q.tables || [];
+      const entries = [];
+      if (q.format === "mcq") {
+        if ((q.explanation || "").trim()) entries.push({ label: "", texts: [q.explanation] });
+      } else {
+        collectAnswers(q.parts, 0, "", entries);
+        const top = [q.marking_scheme, q.model_answer, q.explanation].filter(t => t && String(t).trim());
+        if (top.length) entries.push({ label: "", texts: top });
+      }
+      if (!entries.length) return;
+      sec.append(h("div", { class: "wans-q" }, "Question " + x.n));
+      entries.forEach(en => {
+        const item = h("div", { class: "wans-item" });
+        if (en.label) item.append(h("span", { class: "tag" }, en.label));
+        en.texts.forEach(t => item.append(rich(h("div", { class: "wans-text" }), t, tables)));
+        sec.append(item);
+      });
+    });
+  }
+  return sec;
+}
+function renderSheet() {
+  const items = basket.map((id, i) => ({ q: byId.get(id), n: i + 1 })).filter(x => x.q);
+  const total = items.reduce((a, x) => a + (Number(x.q.marks) || 0), 0);
+  const kids = [h("div", { class: "wtitle" }, S.title || "Worksheet")];
+  if (S.nameLine) kids.push(h("div", { class: "wname" }, h("span", {}, "Name:"), h("span", {}, "Class:"), h("span", {}, "Date:")));
+  if (items.length) kids.push(h("div", { class: "wsum" }, plural(items.length, "question") + (S.marks && total ? " · " + total + " marks" : "")));
+  if (!items.length) kids.push(h("p", { style: "color:#777" }, "Your worksheet is empty. Add questions above and they appear here."));
+  items.forEach(x => kids.push(qStatic(x.q, x.n)));
+  if (items.length && S.answers !== "none") kids.push(answersStatic(items));
+  sheet.replaceChildren(...kids);
+}
+
+/* ---------- finding questions ---------- */
+const F = { subject: "", topic: "", sub: "", paper: "", format: "", comb: "", text: "" };
+let limit = 30, shown = [], syncs = [];
+const searchCache = new Map();
+function searchText(q) {
+  if (!searchCache.has(q.id)) {
+    const parts = [q.question_text || ""];
+    walkParts(q.parts, p => parts.push(p.text || ""));
+    searchCache.set(q.id, parts.join(" ").toLowerCase());
+  }
+  return searchCache.get(q.id);
+}
+function matches(q) {
+  if (F.subject && String(q.subject_id) !== F.subject) return false;
+  if (F.paper && q.paper !== F.paper) return false;
+  if (F.format && q.format !== F.format) return false;
+  if (F.comb === "yes" && !q.combined) return false;
+  if (F.comb === "no" && q.combined) return false;
+  if (F.sub || F.topic) {
+    let ok = false;
+    if (F.sub) {
+      ok = String(q.subtopic_id) === F.sub;
+      if (!ok) walkParts(q.parts, p => { if (String(p.subtopic_id) === F.sub) ok = true; });
+    } else {
+      ok = String(q.topic_id) === F.topic;
+      if (!ok) walkParts(q.parts, p => {
+        const st = subById.get(p.subtopic_id);
+        if (String(p.topic_id) === F.topic || (st && String(st.topic_id) === F.topic)) ok = true;
+      });
+    }
+    if (!ok) return false;
+  }
+  if (F.text && searchText(q).indexOf(F.text.toLowerCase()) === -1) return false;
+  return true;
+}
+function placeOf(q) {
+  if (q.combined) return "Combined question";
+  const st = subById.get(q.subtopic_id);
+  if (st) return st.name;
+  const tp = topicById.get(q.topic_id);
+  return tp ? tp.name.split(" - ")[0] : "No topic";
+}
+const inBasket = id => basket.indexOf(id) !== -1;
+function changed() { saveAll(); renderBasket(); renderSheet(); syncs.forEach(f => f()); }
+function addIds(ids) { let n = 0; ids.forEach(id => { if (!inBasket(id)) { basket.push(id); n++; } }); changed(); return n; }
+
+function resultRow(q) {
+  const add = h("button", { class: "btn tiny", type: "button" });
+  const prevBtn = h("button", { class: "btn tiny", type: "button" }, "Preview");
+  const full = h("div", { class: "qfull", style: "display:none" });
+  const sync = () => { add.textContent = inBasket(q.id) ? "Remove" : "Add"; add.className = "btn tiny" + (inBasket(q.id) ? "" : " primary"); };
+  sync(); syncs.push(sync);
+  add.addEventListener("click", () => {
+    if (inBasket(q.id)) basket = basket.filter(x => x !== q.id); else basket.push(q.id);
+    changed();
+  });
+  let drawn = false;
+  prevBtn.addEventListener("click", () => {
+    if (!drawn) { full.append(qStatic(q, "")); drawn = true; }
+    const on = full.style.display === "none";
+    full.style.display = on ? "" : "none";
+    prevBtn.textContent = on ? "Hide preview" : "Preview";
+  });
+  const sj = meta.subjects.find(s => s.id === q.subject_id);
+  return h("div", { class: "qrow" },
+    h("div", { class: "top" },
+      h("span", { class: "badge" }, (sj ? sj.name + " " : "") + "Paper " + q.paper),
+      h("span", { class: "badge" }, q.format === "mcq" ? "Multiple choice" : "Open ended"),
+      q.marks != null ? h("span", { class: "badge" }, plural(q.marks, "mark")) : null,
+      h("span", { class: "muted small" }, placeOf(q)),
+      h("span", { style: "flex:1" }), prevBtn, add),
+    rich(h("div", { class: "qprev" }, ""), (q.question_text || "").trim() ? q.question_text : "(picture question)", q.tables),
+    full);
+}
+
+/* ---------- screen ---------- */
+let listBox, infoBox, moreBox, basketBox, topicSel, subSel;
+function opt(v, l) { return h("option", { value: v }, l); }
+function fillTopics() {
+  const list = meta.topics.filter(t => !F.subject || String(t.subject_id) === F.subject);
+  topicSel.replaceChildren(opt("", "All topics"), ...list.map(t => opt(String(t.id), t.name)));
+  if (!list.some(t => String(t.id) === F.topic)) F.topic = "";
+  topicSel.value = F.topic;
+  const subs = meta.subtopics.filter(s => F.topic ? String(s.topic_id) === F.topic : list.some(t => t.id === s.topic_id));
+  subSel.replaceChildren(opt("", "All subtopics"), ...subs.map(s => opt(String(s.id), s.name)));
+  if (!subs.some(s => String(s.id) === F.sub)) F.sub = "";
+  subSel.value = F.sub;
+}
+function drawResults() {
+  shown = all.filter(matches);
+  syncs = [];
+  infoBox.textContent = plural(shown.length, "question") + " match your filters.";
+  listBox.replaceChildren(...(shown.length ? shown.slice(0, limit).map(resultRow) : [h("div", { class: "empty" }, "No questions match. Try loosening the filters.")]));
+  moreBox.replaceChildren();
+  if (shown.length > limit) {
+    const b = h("button", { class: "btn", type: "button" }, "Show " + Math.min(30, shown.length - limit) + " more");
+    b.addEventListener("click", () => { limit += 30; drawResults(); });
+    moreBox.append(b);
+  }
+}
+function renderBasket() {
+  const total = basket.reduce((a, id) => a + (Number((byId.get(id) || {}).marks) || 0), 0);
+  basketBox.replaceChildren(
+    h("div", { class: "stats" }, h("span", { class: "stat" }, plural(basket.length, "question")), total ? h("span", { class: "stat" }, total + " marks") : null),
+    ...(basket.length ? basket.map((id, i) => {
+      const q = byId.get(id);
+      const up = h("button", { class: "btn tiny", type: "button", title: "Move up" }, "↑");
+      const down = h("button", { class: "btn tiny", type: "button", title: "Move down" }, "↓");
+      const rm = h("button", { class: "btn tiny", type: "button", title: "Remove" }, "✕");
+      up.addEventListener("click", () => { if (i > 0) { [basket[i - 1], basket[i]] = [basket[i], basket[i - 1]]; changed(); } });
+      down.addEventListener("click", () => { if (i < basket.length - 1) { [basket[i + 1], basket[i]] = [basket[i], basket[i + 1]]; changed(); } });
+      rm.addEventListener("click", () => { basket = basket.filter(x => x !== id); changed(); });
+      const plain = ((q.question_text || "").replace(/\s+/g, " ").trim() || "(picture question)").slice(0, 80);
+      return h("div", { class: "brow" }, h("span", { class: "n" }, (i + 1) + "."), h("span", { class: "t" }, plain), up, down, rm);
+    }) : [h("div", { class: "empty" }, "Nothing added yet.")]));
+}
+async function doPrint() {
+  if (!basket.length) { toast("Add some questions first."); return; }
+  const imgs = Array.from(sheet.querySelectorAll("img"));
+  await Promise.all(imgs.map(i => i.complete ? null : new Promise(r => { i.addEventListener("load", r); i.addEventListener("error", r); setTimeout(r, 8000); })));
+  const old = document.title;
+  document.title = S.title || "Worksheet";
+  window.print();
+  setTimeout(() => { document.title = old; }, 1500);
+}
+
+function build() {
+  const subjSel = h("select", {}, opt("", "All subjects"), ...meta.subjects.map(s => opt(String(s.id), s.name)));
+  topicSel = h("select", {}); subSel = h("select", {});
+  const papers = [...new Set(meta.subjects.flatMap(s => s.papers))];
+  const paperSel = h("select", {}, opt("", "All papers"), ...papers.map(p => opt(p, "Paper " + p)));
+  const fmtSel = h("select", {}, opt("", "Any format"), opt("mcq", "Multiple choice"), opt("open", "Open ended"));
+  const combSel = h("select", {}, opt("", "Normal + combined"), opt("no", "Normal only"), opt("yes", "Combined only"));
+  const search = h("input", { type: "text", placeholder: "Search the question text..." });
+  const redraw = () => { limit = 30; drawResults(); };
+  subjSel.addEventListener("change", () => { F.subject = subjSel.value; F.topic = ""; F.sub = ""; fillTopics(); redraw(); });
+  topicSel.addEventListener("change", () => { F.topic = topicSel.value; F.sub = ""; fillTopics(); redraw(); });
+  subSel.addEventListener("change", () => { F.sub = subSel.value; redraw(); });
+  paperSel.addEventListener("change", () => { F.paper = paperSel.value; redraw(); });
+  fmtSel.addEventListener("change", () => { F.format = fmtSel.value; redraw(); });
+  combSel.addEventListener("change", () => { F.comb = combSel.value; redraw(); });
+  let st; search.addEventListener("input", () => { clearTimeout(st); st = setTimeout(() => { F.text = search.value.trim(); redraw(); }, 250); });
+
+  infoBox = h("p", { class: "muted small", style: "margin:6px 0" });
+  listBox = h("div", {}); moreBox = h("div", { class: "actions" });
+  const addAll = h("button", { class: "btn", type: "button" }, "Add all of these");
+  addAll.addEventListener("click", () => {
+    if (shown.length > 60 && !confirm("Add all " + shown.length + " questions to your worksheet?")) return;
+    toast(plural(addIds(shown.map(q => q.id)), "question") + " added.");
+  });
+  const randN = h("input", { type: "number", min: "1", value: "5", style: "width:70px" });
+  const rand = h("button", { class: "btn", type: "button" }, "Add random ones");
+  rand.addEventListener("click", () => {
+    const pool = shown.filter(q => !inBasket(q.id));
+    const n = Math.max(1, Math.min(Number(randN.value) || 1, pool.length));
+    if (!pool.length) { toast("Nothing left to pick from."); return; }
+    const picks = pool.slice();
+    for (let i = picks.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picks[i], picks[j]] = [picks[j], picks[i]]; }
+    toast(plural(addIds(picks.slice(0, n).map(q => q.id)), "random question") + " added.");
+  });
+
+  const finder = h("div", { class: "panel" }, h("h2", {}, "1. Find questions"),
+    h("div", { class: "frow" },
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Subject"), subjSel),
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Topic"), topicSel),
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Subtopic"), subSel),
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Paper"), paperSel),
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Format"), fmtSel),
+      h("label", { class: "field" }, h("span", { class: "lbl" }, "Type"), combSel)),
+    h("label", { class: "field" }, h("span", { class: "lbl" }, "Search"), search),
+    h("div", { class: "actions" }, addAll, h("span", { class: "muted small" }, "or"), randN, rand),
+    infoBox, listBox, moreBox);
+
+  // worksheet settings
+  const title = h("input", { type: "text" }); title.value = S.title;
+  title.addEventListener("input", () => { S.title = title.value; saveAll(); renderSheet(); });
+  function check(label, key) {
+    const c = h("input", { type: "checkbox" }); c.checked = !!S[key];
+    c.addEventListener("change", () => { S[key] = c.checked; saveAll(); renderSheet(); });
+    return h("label", { class: "chk" }, c, label);
+  }
+  function choose(label, key, options, num) {
+    const sel = h("select", {}, ...options.map(o => opt(String(o[0]), o[1])));
+    sel.value = String(S[key]);
+    sel.addEventListener("change", () => { S[key] = num ? Number(sel.value) : sel.value; saveAll(); renderSheet(); });
+    return h("label", { class: "field" }, h("span", { class: "lbl" }, label), sel);
+  }
+  basketBox = h("div", {});
+  const printBtn = h("button", { class: "btn primary", type: "button" }, "Print / save as PDF");
+  printBtn.addEventListener("click", doPrint);
+  const clear = h("button", { class: "btn", type: "button" }, "Clear worksheet");
+  clear.addEventListener("click", () => { if (!basket.length || confirm("Remove all questions from the worksheet?")) { basket = []; changed(); } });
+  const shuffle = h("button", { class: "btn", type: "button" }, "Shuffle order");
+  shuffle.addEventListener("click", () => {
+    for (let i = basket.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [basket[i], basket[j]] = [basket[j], basket[i]]; }
+    changed();
+  });
+  const side = h("div", { class: "panel" }, h("h2", {}, "2. Your worksheet"),
+    h("label", { class: "field" }, h("span", { class: "lbl" }, "Title"), title),
+    h("div", { style: "margin-bottom:10px" }, check("Name / class / date line", "nameLine"), check("Show marks", "marks")),
+    h("div", { class: "frow" },
+      choose("Space to write", "space", [["lines", "Answer lines"], ["box", "A blank box"], ["none", "None"]]),
+      choose("Size (per mark)", "lpm", [[1, "Small (1 line)"], [2, "Medium (2 lines)"], [3, "Large (3 lines)"]], true),
+      choose("Answers at the end", "answers", [["none", "None"], ["mcq", "Multiple choice answers"], ["all", "Answers + markschemes"]])),
+    basketBox,
+    h("div", { class: "actions" }, printBtn, shuffle, clear),
+    h("p", { class: "muted small" }, "In the print window, choose Save as PDF as the destination. Turn off \"Headers and footers\" for a clean page."));
+
+  app.replaceChildren(h("div", { class: "cols" }, finder, side));
+  fillTopics(); drawResults(); renderBasket(); renderSheet();
+}
+
+(async () => {
+  try { await loadAll(); build(); }
+  catch (e) {
+    console.error(e);
+    app.replaceChildren(h("div", { class: "error" }, "Could not load the questions: " + (e && e.message ? e.message : "unknown error")));
+  }
+})();
+</script>
+</body>
+</html>
